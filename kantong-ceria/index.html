@@ -532,7 +532,7 @@ function loginView() {
         if (k === 'ok') return '<button id="pinok" data-act="pinkey" data-k="ok" style="background:var(--mint-d);font-size:16px">Masuk</button>';
         return '<button data-act="pinkey" data-k="' + k + '">' + k + '</button>';
       }).join('') + '</div></div>' : '') +
-    (!inGas() ? '<button class="btn ghost" data-act="reseturl" style="align-self:center">Ganti server</button>' : '') +
+    (!inGas() && BUILD_API_URL.indexOf('__') === 0 ? '<button class="btn ghost" data-act="reseturl" style="align-self:center">Ganti server</button>' : '') +
     '</main></div>';
 }
 function refreshLoginUsers() {

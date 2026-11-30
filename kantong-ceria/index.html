@@ -1130,6 +1130,32 @@ window.addEventListener('offline', function () { setOnline(false); });
 setInterval(function () { if (S.token) flushOutbox(); }, 30000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.token) { flushOutbox(); loadDash(true); } });
 
+/* ---------- Tombol Back (Android / browser) ----------
+ * Satu entri "penjaga" di riwayat browser. Saat Back ditekan, aplikasi menutup form,
+ * kembali ke daftar induk, atau ke Ringkasan, lalu memasang penjaga lagi.
+ * Di Ringkasan: Back pertama menampilkan pesan, Back kedua (dalam 2 detik) keluar dari aplikasi. */
+var exitTimer = null;
+function armBack() { try { history.pushState({ kc: 'guard' }, ''); } catch (e) { /* iframe Apps Script: abaikan */ } }
+function handleBack() {
+  if (S.sheet) {
+    var back = { user: 'anggota', kat: 'kategori', rek: 'rekening' }[S.sheet.kind];
+    if (back) openSheet(back); else closeSheet();
+    return true;
+  }
+  if (!S.token) { if (loginState.pick) { loginState.pick = null; loginState.pin = ''; render(); return true; } return false; }
+  if (blanketEdit) { blanketEdit = false; render(); return true; }
+  if (S.view !== 'dash') { S.view = 'dash'; render(); window.scrollTo(0, 0); return true; }
+  return false;
+}
+window.addEventListener('popstate', function () {
+  if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
+  if (handleBack()) { armBack(); return; }
+  toast('Tekan Kembali sekali lagi untuk keluar');
+  exitTimer = setTimeout(function () { exitTimer = null; armBack(); }, 2000);
+});
+try { history.replaceState({ kc: 'base' }, ''); } catch (e) { }
+armBack();
+
 /* ---------- Start ---------- */
 S.q = defaultQuery();
 if (S.token) {

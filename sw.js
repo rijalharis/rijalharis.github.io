@@ -13,6 +13,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/kantong-ceria/') === 0) return; // aplikasi lain di domain ini punya service worker sendiri
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(function (r) {
       var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put('/index.html', copy); }); return r;

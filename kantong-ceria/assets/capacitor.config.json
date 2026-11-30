@@ -1,0 +1,23 @@
+{
+  "appId": "id.keluarga.kantongceria",
+  "appName": "Kantong CERIA",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "url": "https://rijalharis.github.io/kantong-ceria/",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#F6F4FA",
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "ios": {
+    "backgroundColor": "#F6F4FA",
+    "contentInset": "never"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

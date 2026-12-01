@@ -661,28 +661,71 @@ function blanketView() {
   var d = S.dash, q = S.q;
   var h = header('Blanket ' + NM[q.m] + ' ' + q.y, 'Blanket per kategori') + '<main>';
   if (!d) return h + '<div class="skel" style="height:300px"></div></main>';
-  var tb = 0, tr = 0;
-  d.groups.forEach(function (g) { if (g.tipe !== 'save') { tb += g.blanket; tr += g.real; } });
-  h += '<section class="card"><div class="grid3"><div><div class="xs b muted">Blanket</div><div class="xb">' + num(tb) + '</div></div><div><div class="xs b muted">Realisasi</div><div class="xb">' + num(tr) + '</div></div><div><div class="xs b muted">Sisa</div><div class="xb ' + (tb - tr < 0 ? 'neg' : 'pos') + '">' + num(tb - tr) + '</div></div></div>' +
-    '<div class="bar lg"><i class="' + (tr > tb ? 'over' : '') + '" style="width:' + Math.min(100, tb ? Math.round(tr / tb * 100) : 0) + '%"></i></div>' +
-    '<div class="small muted">Realisasi ' + rangeLabel(d.range.y, d.range.m, d.range.a, d.range.b) + ' · pengeluaran saja (tanpa tabungan)</div>' +
-    (isAdmin() ? '<button class="btn lav" data-act="blanketedit">' + (blanketEdit ? 'Batal ubah' : 'Atur blanket bulan ini') + '</button>' : '') + '</section>';
+  var amp = !!(d.amplop && d.amplop.active);
+  var tb = 0, tr = 0, tt = 0, ts = 0;
+  d.groups.forEach(function (g) { if (g.tipe !== 'save') { tb += g.blanket; tr += g.real; tt += g.tersedia || 0; ts += g.sisa || 0; } });
+  if (amp) {
+    var tReal = 0; d.groups.forEach(function (g) { if (g.tipe !== 'save') g.items.forEach(function (it) { tReal += it.amplop ? it.amplop.real : 0; }); });
+    h += '<section class="card"><div class="grid3"><div><div class="xs b muted">Tersedia</div><div class="xb">' + num(tt) + '</div></div><div><div class="xs b muted">Terpakai</div><div class="xb">' + num(tReal) + '</div></div><div><div class="xs b muted">Sisa</div><div class="xb ' + (ts < 0 ? 'neg' : 'pos') + '">' + num(ts) + '</div></div></div>' +
+      '<div class="bar lg"><i class="' + (tReal > tt ? 'over' : '') + '" style="width:' + Math.min(100, tt > 0 ? Math.round(tReal / tt * 100) : 0) + '%"></i></div>' +
+      '<div class="small muted" style="line-height:1.45">Tersedia = sisa bulan lalu + blanket ' + NM[q.m] + ' ± dialihkan. Sisa tidak hangus: terbawa ke bulan berikutnya per kategori. Pengeluaran saja (tanpa tabungan).</div>' +
+      '<div class="grid2">' + (canWrite() ? '<button class="btn ghost" data-act="pindahnew">Alihkan sisa</button>' : '') + (isAdmin() ? '<button class="btn lav" data-act="blanketedit">' + (blanketEdit ? 'Batal ubah' : 'Atur blanket') + '</button>' : '') + '</div></section>';
+  } else {
+    h += '<section class="card"><div class="grid3"><div><div class="xs b muted">Blanket</div><div class="xb">' + num(tb) + '</div></div><div><div class="xs b muted">Realisasi</div><div class="xb">' + num(tr) + '</div></div><div><div class="xs b muted">Sisa</div><div class="xb ' + (tb - tr < 0 ? 'neg' : 'pos') + '">' + num(tb - tr) + '</div></div></div>' +
+      '<div class="bar lg"><i class="' + (tr > tb ? 'over' : '') + '" style="width:' + Math.min(100, tb ? Math.round(tr / tb * 100) : 0) + '%"></i></div>' +
+      '<div class="small muted">Realisasi ' + rangeLabel(d.range.y, d.range.m, d.range.a, d.range.b) + ' · pengeluaran saja (tanpa tabungan)' + (d.amplop && !d.amplop.active ? '. Blanket bersambung mulai ' + NM[d.amplop.start.m] + ' ' + d.amplop.start.y + '.' : '') + '</div>' +
+      (isAdmin() && d.amplop && !d.amplop.active ? '' : isAdmin() ? '<button class="btn lav" data-act="blanketedit">' + (blanketEdit ? 'Batal ubah' : 'Atur blanket bulan ini') + '</button>' : '') + '</section>';
+  }
+  if (blanketEdit) h += '<div class="note lav">Nilai baru berlaku mulai ' + NM[q.m] + ' ' + q.y + ' dan bulan-bulan berikutnya sampai diubah lagi. Bulan sebelumnya tidak berubah.</div>';
   if (!blanketEdit) h += saldoCard(d);
+  if (amp && d.pindah && d.pindah.length && !blanketEdit) {
+    h += '<section class="card" style="gap:4px"><h2 style="padding-bottom:6px">Dialihkan bulan ini</h2><div class="list">' + d.pindah.map(function (p) {
+      var a = katById(p.dari_id) || {}, b = katById(p.ke_id) || {}, u = userById(p.user_id) || {};
+      return '<div class="item">' + ico('swap', '#E3DDF5', 18, 'sm') + '<div class="t"><span>' + esc(a.nama) + ' → ' + esc(b.nama) + '</span><span>' + esc((u.nama || '') + (p.catatan ? ' · ' + p.catatan : '')) + '</span></div><span class="amt">' + num(p.nominal) + '</span>' +
+        (canWrite() ? '<button class="iconbtn" data-act="pindahdel" data-id="' + esc(p.id) + '" aria-label="Batalkan pengalihan">' + svgIconRaw('<path d="M18 6L6 18M6 6l12 12"/>', 18) + '</button>' : '') + '</div>';
+    }).join('') + '</div></section>';
+  }
   d.groups.forEach(function (g) {
-    h += '<section class="card" style="gap:4px"><div class="between" style="padding-bottom:6px"><div class="row">' + ico(iconFor('group', g), GROUP_BG[g.kelompok] || '#F1EEF8', 18, 'sm') + '<h2>' + esc(g.kelompok) + '</h2></div><span class="small b ' + (g.real > g.blanket ? 'neg' : 'muted') + '">' + num(g.real) + ' / ' + num(g.blanket) + '</span></div><div class="list">';
+    var gs = amp ? g.sisa : g.blanket - g.real;
+    h += '<section class="card" style="gap:4px"><div class="between" style="padding-bottom:6px"><div class="row">' + ico(iconFor('group', g), GROUP_BG[g.kelompok] || '#F1EEF8', 18, 'sm') + '<h2>' + esc(g.kelompok) + '</h2></div><span class="small b ' + (gs < 0 ? 'neg' : 'muted') + '">' + (amp ? 'sisa ' + num(g.sisa) : num(g.real) + ' / ' + num(g.blanket)) + '</span></div><div class="list">';
     g.items.forEach(function (it) {
-      var k = katById(it.id) || it, over = it.real > it.blanket, pct = it.blanket ? Math.round(it.real / it.blanket * 100) : 0;
-      var tag = over ? 'lewat ' + num(it.real - it.blanket) : it.real === it.blanket && it.blanket ? 'pas 100%' : 'sisa ' + num(it.blanket - it.real);
+      var k = katById(it.id) || it, a = amp ? it.amplop : null;
+      var cap = a ? a.tersedia : it.blanket, used = a ? a.real : it.real, rest = cap - used;
+      var over = used > cap, pct = cap > 0 ? Math.round(used / cap * 100) : (used > 0 ? 100 : 0);
+      var tag = over ? 'lewat ' + num(used - cap) : rest === 0 && cap ? 'habis' : 'sisa ' + num(rest);
+      var detail = a ? [a.carry ? 'bln lalu ' + (a.carry > 0 ? '+' : '−') + num(Math.abs(a.carry)) : '', 'blanket ' + num(a.blanket), a.pindah ? 'dialihkan ' + (a.pindah > 0 ? '+' : '−') + num(Math.abs(a.pindah)) : '', 'terpakai ' + num(a.real)].filter(Boolean).join(' · ') : '';
       h += (blanketEdit ? '<div class="row" style="padding:9px 0">' : '<button class="item" style="padding:9px 0;gap:10px" data-act="rincian" data-f="kat" data-id="' + esc(it.id) + '" aria-label="Rincian ' + esc(it.nama) + '">') + ico(katIcon(k), GROUP_BG[g.kelompok] || '#F1EEF8', 18, 'sm') +
-        '<div style="flex:1;display:flex;flex-direction:column;gap:6px;min-width:0"><div class="between small"><span class="b">' + esc(it.nama) + '</span>' +
-        (blanketEdit ? '<input class="input" style="min-height:38px;max-width:140px;text-align:right" inputmode="numeric" data-blanket="' + esc(it.id) + '" value="' + num(it.blanket) + '" aria-label="Blanket ' + esc(it.nama) + '">' : '<span class="muted">' + num(it.real) + ' / ' + num(it.blanket) + '</span>') + '</div>' +
-        (blanketEdit ? '' : '<div class="row"><div class="bar"><i class="' + (over ? 'over' : '') + '" style="width:' + Math.min(100, pct) + '%"></i></div><span class="xs b" style="min-width:86px;text-align:right;color:' + (over ? 'var(--red)' : 'var(--muted)') + '">' + tag + '</span></div>') +
+        '<div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0"><div class="between small"><span class="b">' + esc(it.nama) + '</span>' +
+        (blanketEdit ? '<input class="input" style="min-height:38px;max-width:140px;text-align:right" inputmode="numeric" data-blanket="' + esc(it.id) + '" value="' + num(it.blanket) + '" aria-label="Blanket ' + esc(it.nama) + '">' : '<span class="muted">' + num(used) + ' / ' + num(cap) + '</span>') + '</div>' +
+        (blanketEdit ? '' : '<div class="row"><div class="bar"><i class="' + (over ? 'over' : '') + '" style="width:' + Math.min(100, Math.max(0, pct)) + '%"></i></div><span class="xs b" style="min-width:86px;text-align:right;color:' + (over || rest < 0 ? 'var(--red)' : 'var(--muted)') + '">' + tag + '</span></div>' + (detail ? '<span class="xs muted" style="text-align:left">' + detail + '</span>' : '')) +
         '</div>' + (blanketEdit ? '</div>' : chev('r') + '</button>');
     });
     h += '</div></section>';
   });
-  if (blanketEdit) h += '<section class="card"><label class="row small b"><input type="checkbox" id="bldef" style="width:20px;height:20px"> Jadikan default untuk bulan-bulan berikutnya</label><button class="btn block" data-act="blanketsave">Simpan blanket</button></section>';
+  if (blanketEdit) h += '<section class="card"><button class="btn block" data-act="blanketsave">Simpan blanket</button></section>';
   return h + '</main>';
+}
+
+/* ----- Alihkan sisa blanket ----- */
+function blanketItems() {
+  var out = []; if (!S.dash) return out;
+  S.dash.groups.forEach(function (g) { g.items.forEach(function (it) { out.push({ id: it.id, nama: it.nama, kelompok: g.kelompok, sisa: it.amplop ? it.amplop.sisa : it.blanket - it.real }); }); });
+  return out;
+}
+function pindahForm(f) {
+  var items = blanketItems();
+  var opt = function (sel, skip) { return items.filter(function (i) { return i.id !== skip; }).map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === sel ? ' selected' : '') + '>' + esc(i.kelompok + ' · ' + i.nama + ' (sisa ' + num(i.sisa) + ')') + '</option>'; }).join(''); };
+  var body = '<div class="note lav">Memindahkan sisa antar blanket di ' + NM[S.q.m] + ' ' + S.q.y + '. Uang di rekening tidak berpindah; hanya jatah blanket yang bergeser.</div>' +
+    '<section class="card"><div class="field"><label for="pdari">Dari blanket</label><select id="pdari" class="input"><option value="">— pilih —</option>' + opt(f.dari_id, '') + '</select></div>' +
+    '<div class="field"><label for="pke">Ke blanket</label><select id="pke" class="input"><option value="">— pilih —</option>' + opt(f.ke_id, f.dari_id) + '</select></div>' +
+    '<div class="field"><label for="pnom">Nominal</label><input id="pnom" class="input" inputmode="numeric" value="' + (f.nominal ? num(f.nominal) : '') + '"></div>' +
+    '<div class="field"><label for="pcat">Catatan</label><input id="pcat" class="input" maxlength="200" value="' + esc(f.catatan || '') + '" placeholder="opsional"></div></section>';
+  return { title: 'Alihkan sisa', body: body, foot: '<button class="btn block" data-act="pindahsave">Alihkan</button>', after: function (el) {
+    var n = $('#pnom', el); n.addEventListener('input', function () { var v = parseNum(n.value); n.value = v ? num(v) : ''; S.sheet.data.nominal = v; });
+    $('#pdari', el).addEventListener('change', function (e) { S.sheet.data.dari_id = e.target.value; if (S.sheet.data.ke_id === e.target.value) S.sheet.data.ke_id = ''; S.sheet.data.catatan = $('#pcat').value; renderSheet(); });
+    $('#pke', el).addEventListener('change', function (e) { S.sheet.data.ke_id = e.target.value; });
+    $('#pcat', el).addEventListener('input', function (e) { S.sheet.data.catatan = e.target.value; });
+  } };
 }
 
 /* ---------- Saldo bulan ini & rincian ---------- */
@@ -729,10 +772,12 @@ function rincianSheet(x) {
   if (!x.rows) return { title: x.title, body: '<div class="skel" style="height:240px"></div>' };
   var total = x.rows.reduce(function (s, t) { return s + txSign(t) * t.nominal; }, 0);
   var kat = x.f === 'kat' ? katById(x.id) : null, bl = null;
-  if (kat && S.dash) S.dash.groups.forEach(function (g) { g.items.forEach(function (it) { if (it.id === kat.id) bl = it.blanket; }); });
+  var am = null;
+  if (kat && S.dash) S.dash.groups.forEach(function (g) { g.items.forEach(function (it) { if (it.id === kat.id) { bl = it.blanket; am = it.amplop && S.dash.amplop && S.dash.amplop.active ? it.amplop : null; } }); });
   var head = '<section class="card"><div class="small muted">' + esc(x.label) + ' · ' + x.rows.length + ' transaksi</div>' +
     '<div class="between"><span class="b">Total</span><span class="xb ' + (total < 0 ? 'neg' : 'pos') + '">' + (total > 0 ? '+' : total < 0 ? '−' : '') + num(Math.abs(total)) + '</span></div>' +
-    (bl != null && kat.tipe !== 'in' ? '<div class="between small"><span class="muted">Blanket</span><span class="b">' + num(bl) + ' · ' + (Math.abs(total) > bl ? 'lewat ' + num(Math.abs(total) - bl) : 'sisa ' + num(bl - Math.abs(total))) + '</span></div>' : '') + '</section>';
+    (am ? '<div class="between small"><span class="muted">Sisa bulan lalu</span><span class="b">' + num(am.carry) + '</span></div><div class="between small"><span class="muted">Blanket bulan ini</span><span class="b">' + num(am.blanket) + '</span></div>' + (am.pindah ? '<div class="between small"><span class="muted">Dialihkan</span><span class="b">' + (am.pindah > 0 ? '+' : '−') + num(Math.abs(am.pindah)) + '</span></div>' : '') + '<div class="between small"><span class="muted">Terpakai sebulan</span><span class="b">' + num(am.real) + '</span></div><div class="between"><span class="b">Sisa tersedia</span><span class="xb ' + (am.sisa < 0 ? 'neg' : 'pos') + '">' + num(am.sisa) + '</span></div>' + (canWrite() ? '<button class="btn ghost" data-act="pindahfrom" data-id="' + esc(kat.id) + '">Alihkan sisa dari sini</button>' : '') :
+     bl != null && kat.tipe !== 'in' ? '<div class="between small"><span class="muted">Blanket</span><span class="b">' + num(bl) + ' · ' + (Math.abs(total) > bl ? 'lewat ' + num(Math.abs(total) - bl) : 'sisa ' + num(bl - Math.abs(total))) + '</span></div>' : '') + '</section>';
   var body = head + '<section class="card" style="gap:4px"><div class="list">' + (x.rows.length ? x.rows.map(txRow).join('') : '<div class="small muted" style="padding:10px 0">Belum ada transaksi.</div>') + '</div></section>';
   return { title: x.title, body: body };
 }
@@ -812,7 +857,7 @@ function closeSheet() { S.sheet = null; var el = $('#sheet'); if (el) el.remove(
 function renderSheet() {
   var el = $('#sheet');
   if (!el) { el = document.createElement('div'); el.id = 'sheet'; el.className = 'sheet'; document.body.appendChild(el); }
-  var fn = { rincian: rincianSheet, tx: txForm, aset: asetForm, pin: pinForm, anggota: anggotaList, user: userForm, kategori: kategoriList, kat: katForm, rekening: rekeningList, rek: rekForm, settings: settingsForm }[S.sheet.kind];
+  var fn = { pindah: pindahForm, rincian: rincianSheet, tx: txForm, aset: asetForm, pin: pinForm, anggota: anggotaList, user: userForm, kategori: kategoriList, kat: katForm, rekening: rekeningList, rek: rekForm, settings: settingsForm }[S.sheet.kind];
   var out = fn(S.sheet.data);
   el.innerHTML = '<div class="inner"><header class="top"><div class="row"><button class="iconbtn" data-act="close" aria-label="Kembali">' + chev('l') + '</button><h1 class="title">' + esc(out.title) + '</h1></div></header><main>' + out.body + '</main></div>' +
     (out.foot ? '<div class="foot"><div class="in">' + out.foot + '</div></div>' : '');
@@ -1097,11 +1142,25 @@ var H = {
     return guard(el, 'Menghapus…', function () { return api('deleteTx', { id: S.sheet.data.id }).then(function () { toast('Transaksi dihapus.'); closeSheet(); invalidate(); if (histData) loadHist(); }); });
   },
   rincian: function (el) { openRincian(el.dataset.f, el.dataset.id); },
+  pindahnew: function () { openSheet('pindah', {}); },
+  pindahfrom: function (el) { openSheet('pindah', { dari_id: el.dataset.id }); },
+  pindahsave: function (el) {
+    var f = S.sheet.data;
+    if (!f.dari_id || !f.ke_id) { toast('Pilih blanket asal dan tujuan.', true); return; }
+    if (!parseNum(f.nominal)) { toast('Isi nominal.', true); return; }
+    return guard(el, 'Menyimpan…', function () {
+      return api('savePindah', { periode: S.q.y + '-' + pad(S.q.m + 1), dari_id: f.dari_id, ke_id: f.ke_id, nominal: parseNum(f.nominal), catatan: f.catatan || '' }).then(function () { toast('Sisa dialihkan.'); closeSheet(); invalidate(); });
+    });
+  },
+  pindahdel: function (el) {
+    if (!window.confirm('Batalkan pengalihan ini?')) return;
+    return guard(el, '…', function () { return api('deletePindah', { id: el.dataset.id }).then(function () { toast('Pengalihan dibatalkan.'); invalidate(); }); });
+  },
   blanketedit: function () { blanketEdit = !blanketEdit; render(); },
   blanketsave: function (el) {
     var items = $$('[data-blanket]').map(function (i) { return { kategori_id: i.dataset.blanket, nominal: parseNum(i.value) }; });
     return guard(el, 'Menyimpan…', function () {
-      return api('saveBlanket', { periode: S.q.y + '-' + pad(S.q.m + 1), items: items, setDefault: $('#bldef').checked }).then(function () { blanketEdit = false; return afterWrite('Blanket disimpan.'); });
+      return api('saveBlanket', { periode: S.q.y + '-' + pad(S.q.m + 1), items: items }).then(function () { blanketEdit = false; return afterWrite('Blanket disimpan.'); });
     });
   },
   newaset: function (el) { openSheet('aset', { jenis: el.dataset.j, visibility: boot().settings.default_visibility || 'bersama' }); },

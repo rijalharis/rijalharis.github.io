@@ -63,6 +63,7 @@ main{flex:1;padding:4px 16px calc(110px + var(--safe-b));display:flex;flex-direc
 .iconbtn{border:0;width:44px;height:44px;border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--ink)}
 .chip{border:0;min-height:40px;border-radius:12px;padding:0 12px;font-size:13px;font-weight:700;background:var(--bg);color:var(--muted)}
 .chip.on{background:var(--lav);color:var(--lav-t)}
+.chip.warn{background:var(--peach);color:var(--peach-t)}
 .seg{display:grid;gap:6px;background:var(--lav);padding:5px;border-radius:16px}
 .seg button{border:0;min-height:44px;border-radius:12px;background:transparent;color:var(--lav-t);font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
 .seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.1)}
@@ -702,6 +703,7 @@ function blanketView() {
       '<div class="small muted" style="line-height:1.45">Realisasi ' + esc(d.range.label) + ' · pengeluaran saja (tanpa tabungan).' + (d.range.awal ? ' Ini periode awal sejak cut-off. Blanket bersambung dimulai saat transaksi <b>Gaji</b> pertama dicatat.' : '') + '</div>' +
       (isAdmin() ? '<button class="btn lav" data-act="blanketedit">' + (blanketEdit ? 'Batal ubah' : 'Atur blanket') + '</button>' : '') + '</section>';
   }
+  if (amp && !blanketEdit) h += danaCard(d.amplop.dana);
   if (blanketEdit) h += '<div class="note lav">Nilai baru berlaku mulai periode ' + esc(d.range.label) + ' dan periode-periode berikutnya sampai diubah lagi. Periode sebelumnya tidak berubah.</div>';
   if (!blanketEdit) h += saldoCard(d);
   if (amp && d.pindah && d.pindah.length && !blanketEdit) {
@@ -719,10 +721,10 @@ function blanketView() {
       var cap = a ? a.tersedia : it.blanket, used = a ? a.real : it.real, rest = cap - used;
       var over = used > cap, pct = cap > 0 ? Math.round(used / cap * 100) : (used > 0 ? 100 : 0);
       var tag = over ? 'lewat ' + num(used - cap) : rest === 0 && cap ? 'habis' : 'sisa ' + num(rest);
-      var detail = a ? [a.carry ? 'periode lalu ' + (a.carry > 0 ? '+' : '−') + num(Math.abs(a.carry)) : '', 'blanket ' + num(a.blanket), a.pindah ? 'dialihkan ' + (a.pindah > 0 ? '+' : '−') + num(Math.abs(a.pindah)) : '', 'terpakai ' + num(a.real)].filter(Boolean).join(' · ') : '';
+      var detail = a ? [a.carry ? 'periode lalu ' + (a.carry > 0 ? '+' : '−') + num(Math.abs(a.carry)) : '', a.blanket !== a.blanketAsli ? 'blanket ' + num(a.blanketAsli) + ' → ' + num(a.blanket) + ' (prorata)' : 'blanket ' + num(a.blanket), a.pindah ? 'dialihkan ' + (a.pindah > 0 ? '+' : '−') + num(Math.abs(a.pindah)) : '', 'terpakai ' + num(a.real)].filter(Boolean).join(' · ') : '';
       h += (blanketEdit ? '<div class="row" style="padding:9px 0">' : '<button class="item" style="padding:9px 0;gap:10px" data-act="rincian" data-f="kat" data-id="' + esc(it.id) + '" aria-label="Rincian ' + esc(it.nama) + '">') + ico(katIcon(k), GROUP_BG[g.kelompok] || '#F1EEF8', 18, 'sm') +
         '<div style="flex:1;display:flex;flex-direction:column;gap:5px;min-width:0"><div class="between small"><span class="b">' + esc(it.nama) + '</span>' +
-        (blanketEdit ? '<input class="input" style="min-height:38px;max-width:140px;text-align:right" inputmode="numeric" data-blanket="' + esc(it.id) + '" value="' + num(it.blanket) + '" aria-label="Blanket ' + esc(it.nama) + '">' : '<span class="muted">' + num(used) + ' / ' + num(cap) + '</span>') + '</div>' +
+        (blanketEdit ? '<input class="input" style="min-height:38px;max-width:140px;text-align:right" inputmode="numeric" data-blanket="' + esc(it.id) + '" value="' + num(it.blanketAsli != null ? it.blanketAsli : it.blanket) + '" aria-label="Blanket ' + esc(it.nama) + '">' : '<span class="muted">' + num(used) + ' / ' + num(cap) + '</span>') + '</div>' +
         (blanketEdit ? '' : '<div class="row"><div class="bar"><i class="' + (over ? 'over' : '') + '" style="width:' + Math.min(100, Math.max(0, pct)) + '%"></i></div><span class="xs b" style="min-width:86px;text-align:right;color:' + (over || rest < 0 ? 'var(--red)' : 'var(--muted)') + '">' + tag + '</span></div>' + (detail ? '<span class="xs muted" style="text-align:left">' + detail + '</span>' : '')) +
         '</div>' + (blanketEdit ? '</div>' : chev('r') + '</button>');
     });
@@ -730,6 +732,25 @@ function blanketView() {
   });
   if (blanketEdit) h += '<section class="card"><button class="btn block" data-act="blanketsave">Simpan blanket</button></section>';
   return h + '</main>';
+}
+
+/* ----- Uang tersedia vs kebutuhan blanket ----- */
+function danaCard(x) {
+  if (!x) return '';
+  var kurang = x.kurang > 0;
+  var row = function (l, v, cls) { return '<div class="between small"><span class="muted">' + l + '</span><span class="b ' + (cls || '') + '">' + v + '</span></div>'; };
+  return '<section class="card" style="gap:6px"><div class="between"><h2>Uang tersedia vs blanket</h2><span class="chip ' + (kurang ? 'warn' : 'on') + '" style="pointer-events:none">' + (kurang ? 'Diprorata ' + Math.round(x.faktor * 100) + '%' : 'Cukup') + '</span></div>' +
+    row('Saldo rekening sebelum gaji', num(x.saldoAwal)) +
+    row('Pemasukan periode ini', '+' + num(x.pemasukan)) +
+    row('<b>Uang tersedia</b>', num(x.dana)) +
+    '<div style="border-top:1px solid var(--line);margin:4px 0"></div>' +
+    row('Sisa terbawa periode lalu', (x.carry < 0 ? '−' : '') + num(Math.abs(x.carry))) +
+    row('Blanket periode ini', num(x.blanket)) +
+    row('<b>Kebutuhan</b>', num(x.kebutuhan)) +
+    (kurang ? row('Kurang', '−' + num(x.kurang), 'neg') + row('Blanket efektif', num(x.efektif)) : row('Lebih (saldo bebas)', num(x.lebih), 'pos')) +
+    '<div class="small muted" style="line-height:1.45">' + (kurang
+      ? 'Uang tidak cukup untuk semua blanket. Kekurangan dipotong dari tiap blanket sesuai porsinya (blanket kategori ÷ total blanket), jadi semua kategori turun ' + (100 - Math.round(x.faktor * 100)) + '%. Bila ada pemasukan tambahan di periode ini, blanket naik lagi otomatis.'
+      : 'Uang cukup: semua blanket utuh. Kelebihan tetap di rekening sebagai saldo bebas, tidak dibagi ke blanket.') + '</div></section>';
 }
 
 /* ----- Alihkan sisa blanket ----- */

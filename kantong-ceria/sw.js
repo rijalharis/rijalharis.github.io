@@ -1,6 +1,6 @@
 /* Service worker Kantong CERIA: menyimpan tampilan aplikasi (bukan data) supaya terbuka instan & bisa offline.
    Data selalu diambil langsung dari Apps Script. Hanya mengurus cache miliknya sendiri (kantong-ceria-*). */
-var CACHE = 'kantong-ceria-v7';
+var CACHE = 'kantong-ceria-v8';
 var SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
